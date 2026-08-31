@@ -7,6 +7,7 @@ import 'package:gochess/core/scoring.dart';
 import 'package:gochess/state/game_config.dart';
 import 'package:gochess/state/game_controller.dart';
 import 'package:gochess/state/settings_controller.dart';
+import 'package:gochess/state/sound_provider.dart';
 
 import '../board/go_board_widget.dart';
 
@@ -25,6 +26,7 @@ class GameScreen extends ConsumerWidget {
           next.state.phase == GamePhase.finished) {
         _showResultDialog(context, ref, next, config);
       }
+      _maybePlaySound(ref, previous, next);
     });
 
     return Scaffold(
@@ -104,6 +106,29 @@ class GameScreen extends ConsumerWidget {
   }
 }
 
+/// Plays a click/capture sound for a genuinely new move, per flutter-board-ui
+/// skill. `previous`/`next` are compared by state identity (a fresh
+/// [GameState] object is only ever created when a real move/pass happens -
+/// e.g. toggling the "AI is thinking" flag alone does not create one), so
+/// this doesn't fire again on unrelated rebuilds.
+void _maybePlaySound(
+  WidgetRef ref,
+  GameViewState? previous,
+  GameViewState next,
+) {
+  if (!ref.read(settingsControllerProvider).soundEnabled) return;
+  if (identical(previous?.state, next.state)) return;
+  final move = next.state.lastMove;
+  if (move == null || !move.isPlay) return;
+
+  final sound = ref.read(soundServiceProvider);
+  if (next.state.lastCaptured.isNotEmpty) {
+    sound.playCapture();
+  } else {
+    sound.playClick();
+  }
+}
+
 class _BoardArea extends ConsumerWidget {
   final GameConfig config;
   final GameViewState view;
@@ -144,6 +169,8 @@ class _BoardArea extends ConsumerWidget {
         deadStones: state.deadStones,
         blackTerritory: territory?.blackTerritory ?? const {},
         whiteTerritory: territory?.whiteTerritory ?? const {},
+        capturedIndices: state.lastCaptured,
+        capturedColor: lastMove?.color.opponent,
         onTapDeadGroup: scoring
             ? (col, row) => controller.toggleDeadGroup(col, row)
             : null,
@@ -187,7 +214,11 @@ class _ControlPanel extends StatelessWidget {
       decoration: BoxDecoration(
         border: Border(top: BorderSide(color: Theme.of(context).dividerColor)),
       ),
-      child: content,
+      // A SingleChildScrollView (rather than a bare Column) means this
+      // never overflows even in very short spaces (e.g. a phone in
+      // landscape with a 19x19 board taking most of the height) - it just
+      // scrolls instead.
+      child: SingleChildScrollView(child: content),
     );
   }
 }

@@ -27,6 +27,17 @@ class BoardPainter extends CustomPainter {
   final GoPoint? ghostPoint;
   final Stone? ghostColor;
 
+  /// Points that were just captured by [lastMoveIndex]'s move (already
+  /// empty on [board] by the time this is painted) and the color they were,
+  /// so they can be drawn fading out rather than just vanishing.
+  final Set<int> capturedIndices;
+  final Stone? capturedColor;
+
+  /// 0.0 (just played) to 1.0 (animation finished): drives the new stone's
+  /// scale-in and the captured stones' fade-out. See go_board_widget.dart's
+  /// AnimationController - 1.0 outside of an active animation.
+  final double animationProgress;
+
   BoardPainter({
     required this.board,
     required this.theme,
@@ -37,6 +48,9 @@ class BoardPainter extends CustomPainter {
     this.whiteTerritory = const {},
     this.ghostPoint,
     this.ghostColor,
+    this.capturedIndices = const {},
+    this.capturedColor,
+    this.animationProgress = 1.0,
   });
 
   double cellSize(Size size) => size.width / (board.size + 1);
@@ -66,6 +80,7 @@ class BoardPainter extends CustomPainter {
     _paintGrid(canvas, cell);
     _paintStarPoints(canvas, cell);
     if (showCoordinates) _paintCoordinates(canvas, size, cell);
+    _paintFadingCaptures(canvas, cell);
     _paintStones(canvas, cell);
     _paintLastMoveMarker(canvas, cell);
     _paintScoringOverlay(canvas, cell);
@@ -151,7 +166,40 @@ class BoardPainter extends CustomPainter {
       final p = board.pointOf(i);
       final center = pointToOffset(p.col, p.row, cell);
       final isDead = deadStones.contains(i);
-      _drawStone(canvas, center, cell, stone, opacity: isDead ? 0.4 : 1.0);
+      final scale = i == lastMoveIndex ? _placementScale : 1.0;
+      _drawStone(
+        canvas,
+        center,
+        cell,
+        stone,
+        opacity: isDead ? 0.4 : 1.0,
+        scale: scale,
+      );
+    }
+  }
+
+  /// Scale-in for the just-played stone: 0.8 -> 1.0 over the first 120ms of
+  /// the (150ms) animation window, per flutter-board-ui skill.
+  static const _placementDurationFraction = 120 / 150;
+
+  double get _placementScale {
+    final t = (animationProgress / _placementDurationFraction).clamp(0.0, 1.0);
+    return 0.8 + 0.2 * Curves.easeOut.transform(t);
+  }
+
+  void _paintFadingCaptures(Canvas canvas, double cell) {
+    if (capturedIndices.isEmpty || capturedColor == null) return;
+    if (animationProgress >= 1.0) return;
+    final opacity = 1.0 - animationProgress;
+    for (final i in capturedIndices) {
+      final p = board.pointOf(i);
+      _drawStone(
+        canvas,
+        pointToOffset(p.col, p.row, cell),
+        cell,
+        capturedColor!,
+        opacity: opacity,
+      );
     }
   }
 
@@ -161,8 +209,9 @@ class BoardPainter extends CustomPainter {
     double cell,
     Stone stone, {
     double opacity = 1.0,
+    double scale = 1.0,
   }) {
-    final radius = cell * 0.47;
+    final radius = cell * 0.47 * scale;
     final base = stone == Stone.black ? theme.blackStone : theme.whiteStone;
     final highlight = stone == Stone.black
         ? Colors.white.withValues(alpha: 0.25)
@@ -254,7 +303,10 @@ class BoardPainter extends CustomPainter {
         oldDelegate.ghostColor != ghostColor ||
         !_setEquals(oldDelegate.deadStones, deadStones) ||
         !_setEquals(oldDelegate.blackTerritory, blackTerritory) ||
-        !_setEquals(oldDelegate.whiteTerritory, whiteTerritory);
+        !_setEquals(oldDelegate.whiteTerritory, whiteTerritory) ||
+        !_setEquals(oldDelegate.capturedIndices, capturedIndices) ||
+        oldDelegate.capturedColor != capturedColor ||
+        oldDelegate.animationProgress != animationProgress;
   }
 
   static bool _setEquals(Set<int> a, Set<int> b) =>

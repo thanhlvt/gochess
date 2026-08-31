@@ -25,6 +25,13 @@ class GoBoardWidget extends StatefulWidget {
   final Stone nextToMove;
   final TapMode tapMode;
   final String? magnifierSetting; // 'auto' | 'on' | 'off'
+
+  /// Points just captured by the move that produced [lastMoveIndex] (see
+  /// `GameState.lastCaptured`) and the color they were - drawn fading out
+  /// rather than just disappearing. See board_painter.dart.
+  final Set<int> capturedIndices;
+  final Stone? capturedColor;
+
   final void Function(int col, int row) onConfirmMove;
   final void Function(int col, int row)? onTapDeadGroup;
 
@@ -41,6 +48,8 @@ class GoBoardWidget extends StatefulWidget {
     this.nextToMove = Stone.black,
     this.tapMode = TapMode.confirm,
     this.magnifierSetting = 'auto',
+    this.capturedIndices = const {},
+    this.capturedColor,
     this.onTapDeadGroup,
   });
 
@@ -48,9 +57,29 @@ class GoBoardWidget extends StatefulWidget {
   State<GoBoardWidget> createState() => _GoBoardWidgetState();
 }
 
-class _GoBoardWidgetState extends State<GoBoardWidget> {
+class _GoBoardWidgetState extends State<GoBoardWidget>
+    with SingleTickerProviderStateMixin {
   GoPoint? _ghost;
   Offset? _lastTouchPosition;
+  late final AnimationController _moveAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    // Covers both the 120ms placement scale-in and the 150ms capture
+    // fade-out (see board_painter.dart); starts finished so a freshly
+    // built board (e.g. opening a replay) doesn't animate in.
+    _moveAnimation = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 150),
+    )..value = 1.0;
+  }
+
+  @override
+  void dispose() {
+    _moveAnimation.dispose();
+    super.dispose();
+  }
 
   bool get _scoringMode => widget.onTapDeadGroup != null;
 
@@ -134,6 +163,9 @@ class _GoBoardWidgetState extends State<GoBoardWidget> {
       whiteTerritory: widget.whiteTerritory,
       ghostPoint: _ghost,
       ghostColor: _scoringMode ? null : widget.nextToMove,
+      capturedIndices: widget.capturedIndices,
+      capturedColor: widget.capturedColor,
+      animationProgress: _moveAnimation.value,
     );
   }
 
@@ -143,9 +175,13 @@ class _GoBoardWidgetState extends State<GoBoardWidget> {
       builder: (context, constraints) {
         final side = constraints.biggest.shortestSide;
         final size = Size(side, side);
-        final painter = _painterFor(size);
 
-        Widget board = CustomPaint(size: size, painter: painter);
+        Widget board = AnimatedBuilder(
+          animation: _moveAnimation,
+          builder: (context, _) =>
+              CustomPaint(size: size, painter: _painterFor(size)),
+        );
+        final painter = _painterFor(size);
 
         if (widget.interactive) {
           final useDrag = widget.tapMode == TapMode.drag && !_scoringMode;
@@ -191,6 +227,9 @@ class _GoBoardWidgetState extends State<GoBoardWidget> {
     if (!identical(oldWidget.board, widget.board)) {
       // A move was confirmed elsewhere (or state reset) -> drop any ghost.
       _reset();
+      if (widget.lastMoveIndex != null || widget.capturedIndices.isNotEmpty) {
+        _moveAnimation.forward(from: 0);
+      }
     }
   }
 }
