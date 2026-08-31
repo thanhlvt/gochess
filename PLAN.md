@@ -13,7 +13,7 @@
 ## Phase 2 — UI bàn cờ + Người vs Người
 
 - [x] `BoardPainter` (CustomPainter): lưới, sao (hoshi), quân, tọa độ, đánh dấu nước cuối
-- [x] Touch handling: tap-confirm 2 bước (tap chọn giao điểm → hiện ghost stone → tap lần 2 xác nhận); phóng đại vùng ngón tay che (magnifier) cho 19x19
+- [x] Touch handling: tap-confirm 2 bước (tap chọn giao điểm → hiện ghost stone → tap lần 2 xác nhận); pinch-to-zoom/pan (`InteractiveViewer`) để tap chính xác trên 19x19
 - [x] Màn hình game: hiển thị lượt, số quân bắt được, nút pass/undo/resign
 - [x] Chế độ PvP cùng máy (có tùy chọn xoay bàn 180° cho người ngồi đối diện)
 - [x] Màn hình đếm điểm: tap để đánh dấu nhóm chết, hiện lãnh thổ, kết quả
@@ -58,7 +58,7 @@
 |---|---|---|
 | Build GNU Go cho iOS/Android phức tạp | Fallback MCTS mạnh cho mức Khó (Phase 4) | Android: build thành công. iOS: chưa làm (thiếu macOS); fallback hoạt động |
 | Xác định nhóm chết khi đếm điểm | Cho user đánh dấu thủ công + gợi ý tự động | Đã làm: đánh dấu thủ công qua tap; chưa có gợi ý tự động |
-| 19x19 khó tap chính xác | Tap-confirm + magnifier (Phase 2) | Đã làm, có test xác nhận tap vẫn chính xác ở màn hình nhỏ |
+| 19x19 khó tap chính xác | Tap-confirm + pinch-to-zoom/pan (Phase 2, 2026-08-31) | Đã làm, có test xác nhận tap vẫn chính xác ở màn hình nhỏ |
 | MCTS Dart chậm trên 19x19 | Giới hạn thời gian, giảm kỳ vọng sức cờ ở medium 19x19 | Đã giới hạn theo thời gian (budget tăng theo cỡ bàn); chưa benchmark riêng cho 19x19 |
 
 ## Việc còn lại nếu muốn hoàn thiện thêm

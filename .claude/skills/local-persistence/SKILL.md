@@ -61,7 +61,6 @@ settings.showLastMove     bool
 settings.soundEnabled     bool
 settings.hapticEnabled    bool
 settings.tapMode          'confirm'|'drag'
-settings.magnifier        'auto'|'on'|'off'
 settings.defaultBoardSize int
 settings.defaultKomi      double
 settings.scoringRule      'chinese'|'japanese'

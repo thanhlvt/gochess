@@ -4,8 +4,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 enum AppThemeMode { system, light, dark }
 
-enum MagnifierSetting { auto, on, off }
-
 /// All user-configurable settings in one immutable snapshot, per
 /// CLAUDE.md's "Settings" section. UI reads this reactively via
 /// `settingsControllerProvider` - never reads SharedPreferences directly.
@@ -16,7 +14,6 @@ class Settings {
   final bool soundEnabled;
   final bool hapticEnabled;
   final TapMode tapMode;
-  final MagnifierSetting magnifier;
   final int defaultBoardSize;
   final double defaultKomi;
   final ScoringRule scoringRule;
@@ -29,7 +26,6 @@ class Settings {
     required this.soundEnabled,
     required this.hapticEnabled,
     required this.tapMode,
-    required this.magnifier,
     required this.defaultBoardSize,
     required this.defaultKomi,
     required this.scoringRule,
@@ -43,7 +39,6 @@ class Settings {
     soundEnabled: true,
     hapticEnabled: true,
     tapMode: TapMode.confirm,
-    magnifier: MagnifierSetting.auto,
     defaultBoardSize: 9,
     defaultKomi: 6.5,
     scoringRule: ScoringRule.chinese,
@@ -57,7 +52,6 @@ class Settings {
     bool? soundEnabled,
     bool? hapticEnabled,
     TapMode? tapMode,
-    MagnifierSetting? magnifier,
     int? defaultBoardSize,
     double? defaultKomi,
     ScoringRule? scoringRule,
@@ -70,7 +64,6 @@ class Settings {
       soundEnabled: soundEnabled ?? this.soundEnabled,
       hapticEnabled: hapticEnabled ?? this.hapticEnabled,
       tapMode: tapMode ?? this.tapMode,
-      magnifier: magnifier ?? this.magnifier,
       defaultBoardSize: defaultBoardSize ?? this.defaultBoardSize,
       defaultKomi: defaultKomi ?? this.defaultKomi,
       scoringRule: scoringRule ?? this.scoringRule,
@@ -88,7 +81,6 @@ class SettingsRepository {
   static const _keySoundEnabled = 'settings.soundEnabled';
   static const _keyHapticEnabled = 'settings.hapticEnabled';
   static const _keyTapMode = 'settings.tapMode';
-  static const _keyMagnifier = 'settings.magnifier';
   static const _keyDefaultBoardSize = 'settings.defaultBoardSize';
   static const _keyDefaultKomi = 'settings.defaultKomi';
   static const _keyScoringRule = 'settings.scoringRule';
@@ -115,11 +107,6 @@ class SettingsRepository {
         _prefs.getString(_keyTapMode),
         d.tapMode,
       ),
-      magnifier: _enumFromName(
-        MagnifierSetting.values,
-        _prefs.getString(_keyMagnifier),
-        d.magnifier,
-      ),
       defaultBoardSize:
           _prefs.getInt(_keyDefaultBoardSize) ?? d.defaultBoardSize,
       defaultKomi: _prefs.getDouble(_keyDefaultKomi) ?? d.defaultKomi,
@@ -140,7 +127,6 @@ class SettingsRepository {
       _prefs.setBool(_keySoundEnabled, s.soundEnabled),
       _prefs.setBool(_keyHapticEnabled, s.hapticEnabled),
       _prefs.setString(_keyTapMode, s.tapMode.name),
-      _prefs.setString(_keyMagnifier, s.magnifier.name),
       _prefs.setInt(_keyDefaultBoardSize, s.defaultBoardSize),
       _prefs.setDouble(_keyDefaultKomi, s.defaultKomi),
       _prefs.setString(_keyScoringRule, s.scoringRule.name),

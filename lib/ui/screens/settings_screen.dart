@@ -59,7 +59,10 @@ class SettingsScreen extends ConsumerWidget {
           const _SectionHeader('Thao tác chạm'),
           ListTile(
             title: const Text('Kiểu đặt quân'),
-            subtitle: const Text('Chạm 2 lần để xác nhận, hoặc giữ và kéo thả'),
+            subtitle: const Text(
+              'Chạm 2 lần để xác nhận, hoặc giữ và kéo thả. '
+              'Chụm/mở ngón tay trên bàn cờ để phóng to/thu nhỏ.',
+            ),
             trailing: DropdownButton<TapMode>(
               value: settings.tapMode,
               onChanged: (v) => v != null ? controller.setTapMode(v) : null,
@@ -69,27 +72,6 @@ class SettingsScreen extends ConsumerWidget {
                   child: Text('Chạm 2 lần'),
                 ),
                 DropdownMenuItem(value: TapMode.drag, child: Text('Kéo thả')),
-              ],
-            ),
-          ),
-          ListTile(
-            title: const Text('Kính lúp (bàn lớn)'),
-            trailing: DropdownButton<MagnifierSetting>(
-              value: settings.magnifier,
-              onChanged: (v) => v != null ? controller.setMagnifier(v) : null,
-              items: const [
-                DropdownMenuItem(
-                  value: MagnifierSetting.auto,
-                  child: Text('Tự động'),
-                ),
-                DropdownMenuItem(
-                  value: MagnifierSetting.on,
-                  child: Text('Luôn bật'),
-                ),
-                DropdownMenuItem(
-                  value: MagnifierSetting.off,
-                  child: Text('Tắt'),
-                ),
               ],
             ),
           ),

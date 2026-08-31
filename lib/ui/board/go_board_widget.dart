@@ -9,11 +9,11 @@ enum TapMode { confirm, drag }
 /// Renders a [Board] and turns taps into confirmed moves.
 ///
 /// Tap-confirm (default): first tap snaps to the nearest intersection and
-/// shows a ghost stone (+ magnifier on larger boards); a second tap on the
-/// same intersection confirms it, any other tap moves the ghost instead.
-/// This two-step flow (and the magnifier) exists specifically so 19x19 stays
-/// usable on small phone screens where a fingertip covers several
-/// intersections.
+/// shows a ghost stone; a second tap on the same intersection confirms it,
+/// any other tap moves the ghost instead. The board itself is wrapped in an
+/// [InteractiveViewer] so the user can pinch-zoom and pan - this (rather than
+/// an automatic magnifier popup) is what keeps 19x19 usable on small phone
+/// screens where a fingertip covers several intersections.
 class GoBoardWidget extends StatefulWidget {
   final Board board;
   final bool showCoordinates;
@@ -24,7 +24,6 @@ class GoBoardWidget extends StatefulWidget {
   final Set<int> whiteTerritory;
   final Stone nextToMove;
   final TapMode tapMode;
-  final String? magnifierSetting; // 'auto' | 'on' | 'off'
 
   /// Points just captured by the move that produced [lastMoveIndex] (see
   /// `GameState.lastCaptured`) and the color they were - drawn fading out
@@ -47,7 +46,6 @@ class GoBoardWidget extends StatefulWidget {
     this.whiteTerritory = const {},
     this.nextToMove = Stone.black,
     this.tapMode = TapMode.confirm,
-    this.magnifierSetting = 'auto',
     this.capturedIndices = const {},
     this.capturedColor,
     this.onTapDeadGroup,
@@ -60,7 +58,6 @@ class GoBoardWidget extends StatefulWidget {
 class _GoBoardWidgetState extends State<GoBoardWidget>
     with SingleTickerProviderStateMixin {
   GoPoint? _ghost;
-  Offset? _lastTouchPosition;
   late final AnimationController _moveAnimation;
 
   @override
@@ -82,17 +79,6 @@ class _GoBoardWidgetState extends State<GoBoardWidget>
   }
 
   bool get _scoringMode => widget.onTapDeadGroup != null;
-
-  bool get _magnifierEnabled {
-    switch (widget.magnifierSetting) {
-      case 'on':
-        return true;
-      case 'off':
-        return false;
-      default: // 'auto'
-        return widget.board.size >= 13;
-    }
-  }
 
   void _reset() => setState(() => _ghost = null);
 
@@ -117,10 +103,7 @@ class _GoBoardWidgetState extends State<GoBoardWidget>
       widget.onConfirmMove(point.col, point.row);
       setState(() => _ghost = null);
     } else {
-      setState(() {
-        _ghost = point;
-        _lastTouchPosition = details.localPosition;
-      });
+      setState(() => _ghost = point);
     }
   }
 
@@ -128,20 +111,14 @@ class _GoBoardWidgetState extends State<GoBoardWidget>
     if (widget.tapMode != TapMode.drag || _scoringMode) return;
     final painter = _painterFor(size);
     final point = painter.offsetToPoint(details.localPosition, size);
-    setState(() {
-      _ghost = point;
-      _lastTouchPosition = details.localPosition;
-    });
+    setState(() => _ghost = point);
   }
 
   void _handleDragUpdate(DragUpdateDetails details, Size size) {
     if (widget.tapMode != TapMode.drag || _scoringMode) return;
     final painter = _painterFor(size);
     final point = painter.offsetToPoint(details.localPosition, size);
-    setState(() {
-      _ghost = point;
-      _lastTouchPosition = details.localPosition;
-    });
+    setState(() => _ghost = point);
   }
 
   void _handleDragEnd(DragEndDetails details) {
@@ -181,10 +158,9 @@ class _GoBoardWidgetState extends State<GoBoardWidget>
           builder: (context, _) =>
               CustomPaint(size: size, painter: _painterFor(size)),
         );
-        final painter = _painterFor(size);
 
+        final useDrag = widget.tapMode == TapMode.drag && !_scoringMode;
         if (widget.interactive) {
-          final useDrag = widget.tapMode == TapMode.drag && !_scoringMode;
           board = GestureDetector(
             onTapUp: (d) => _handleTapUp(d, size),
             onPanStart: useDrag ? (d) => _handleDragStart(d, size) : null,
@@ -194,27 +170,19 @@ class _GoBoardWidgetState extends State<GoBoardWidget>
           );
         }
 
-        final showMagnifier =
-            widget.interactive &&
-            !_scoringMode &&
-            _ghost != null &&
-            _magnifierEnabled;
-
         return SizedBox(
           width: side,
           height: side,
-          child: Stack(
-            children: [
-              board,
-              if (showMagnifier)
-                _Magnifier(
-                  painter: painter,
-                  point: _ghost!,
-                  boardSize: size,
-                  touchPosition:
-                      _lastTouchPosition ?? Offset(side / 2, side / 2),
-                ),
-            ],
+          // Pinch-to-zoom + pan replaces the old magnifier popup as the way
+          // to place stones precisely on 19x19. Panning is disabled in drag
+          // mode so a single-finger drag always moves the ghost stone rather
+          // than racing InteractiveViewer's own pan gesture for the pointer;
+          // pinch-scale still works there since it needs a second finger.
+          child: InteractiveViewer(
+            minScale: 1.0,
+            maxScale: 4.0,
+            panEnabled: !useDrag,
+            child: board,
           ),
         );
       },
@@ -231,91 +199,5 @@ class _GoBoardWidgetState extends State<GoBoardWidget>
         _moveAnimation.forward(from: 0);
       }
     }
-  }
-}
-
-/// A magnified, circular preview of the area around the ghost stone,
-/// positioned in the board's top corner opposite the touch point so the
-/// finger doesn't cover it.
-class _Magnifier extends StatelessWidget {
-  final BoardPainter painter;
-  final GoPoint point;
-  final Size boardSize;
-  final Offset touchPosition;
-
-  const _Magnifier({
-    required this.painter,
-    required this.point,
-    required this.boardSize,
-    required this.touchPosition,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final diameter = boardSize.shortestSide * 0.42;
-    final onRightHalf = touchPosition.dx > boardSize.width / 2;
-    return Positioned(
-      top: 8,
-      left: onRightHalf ? 8 : null,
-      right: onRightHalf ? null : 8,
-      child: ClipOval(
-        child: Container(
-          width: diameter,
-          height: diameter,
-          decoration: BoxDecoration(
-            border: Border.all(color: Colors.black26, width: 2),
-            boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 6)],
-          ),
-          child: CustomPaint(
-            painter: _MagnifiedBoardPainter(
-              source: painter,
-              focus: point,
-              realBoardSize: boardSize,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _MagnifiedBoardPainter extends CustomPainter {
-  final BoardPainter source;
-  final GoPoint focus;
-  final Size realBoardSize;
-  static const _scale = 2.0;
-
-  _MagnifiedBoardPainter({
-    required this.source,
-    required this.focus,
-    required this.realBoardSize,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    // Use the same cell size the real board is drawn at, not one derived
-    // from this (much smaller) magnifier viewport, or the zoomed content
-    // would be geometrically wrong.
-    final cell = source.cellSize(realBoardSize);
-    final focusCenter = source.pointToOffset(focus.col, focus.row, cell);
-
-    canvas.save();
-    canvas.clipRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(0, 0, size.width, size.height),
-        Radius.circular(size.width / 2),
-      ),
-    );
-    canvas.translate(size.width / 2, size.height / 2);
-    canvas.scale(_scale);
-    canvas.translate(-focusCenter.dx, -focusCenter.dy);
-    source.paint(canvas, realBoardSize);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _MagnifiedBoardPainter oldDelegate) {
-    return oldDelegate.focus != focus ||
-        source.shouldRepaint(oldDelegate.source);
   }
 }

@@ -1,6 +1,6 @@
 ---
 name: flutter-board-ui
-description: Cách vẽ bàn cờ Vây và xử lý touch trong Flutter — CustomPainter, tap-confirm, magnifier, responsive cho 9x9/13x13/19x19. Bắt buộc đọc trước khi làm bất cứ việc gì trong lib/ui/board/, lib/ui/screens/, animation đặt quân, theme, hoặc khi sửa trải nghiệm chạm trên bàn cờ.
+description: Cách vẽ bàn cờ Vây và xử lý touch trong Flutter — CustomPainter, tap-confirm, pinch-to-zoom, responsive cho 9x9/13x13/19x19. Bắt buộc đọc trước khi làm bất cứ việc gì trong lib/ui/board/, lib/ui/screens/, animation đặt quân, theme, hoặc khi sửa trải nghiệm chạm trên bàn cờ.
 ---
 
 # Flutter Board UI
@@ -17,11 +17,18 @@ description: Cách vẽ bàn cờ Vây và xử lý touch trong Flutter — Cust
 ## Touch — phần quyết định trải nghiệm
 
 ### Tap-confirm 2 bước (mặc định, tắt được trong settings)
-1. Tap → snap về giao điểm gần nhất → hiện ghost stone + magnifier.
+1. Tap → snap về giao điểm gần nhất → hiện ghost stone.
 2. Tap đúng giao điểm đó lần nữa (hoặc nút ✓) → đặt quân. Tap chỗ khác → dời ghost.
 
-### Magnifier
-Khi có ghost stone: vẽ vùng phóng đại (vòng tròn ~2.5 cell, scale 2x) ở góc trên bàn cờ, phía đối diện ngón tay, hiển thị khu vực quanh ghost. Cần cho 19x19; 9x9 có thể tắt tự động (cell đã đủ lớn).
+### Pinch-to-zoom (thay cho magnifier)
+`GoBoardWidget` bọc `CustomPaint`/`GestureDetector` trong một `InteractiveViewer`
+(`minScale: 1.0`, `maxScale: 4.0`) — người chơi tự chụm/mở hai ngón tay để phóng
+to/thu nhỏ và kéo xem các góc bàn, thay vì hiện popup kính lúp tự động. Đây là
+giải pháp cho vấn đề "bàn 19x19 khó chạm chính xác trên màn hình nhỏ" mà trước
+đây dùng magnifier để giải quyết. Vì `InteractiveViewer` dùng chung con trỏ
+(pointer) với gesture pan của chế độ kéo-thả bên dưới, `panEnabled` phải tắt
+khi `tapMode == TapMode.drag` (chỉ giữ `scaleEnabled`) để một ngón tay kéo luôn
+dời ghost stone thay vì pan cả bàn; pinch 2 ngón vẫn zoom được bình thường.
 
 ### Drag-to-place (chế độ thay thế)
 Chạm giữ → ghost stone hiện phía TRÊN ngón tay ~1.5 cell (offset để không bị che) → thả để đặt. Cho user chọn giữa 2 chế độ trong settings.

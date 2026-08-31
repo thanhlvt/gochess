@@ -34,9 +34,6 @@ class SettingsController extends StateNotifier<Settings> {
 
   void setTapMode(TapMode value) => _update((s) => s.copyWith(tapMode: value));
 
-  void setMagnifier(MagnifierSetting value) =>
-      _update((s) => s.copyWith(magnifier: value));
-
   void setDefaultBoardSize(int value) =>
       _update((s) => s.copyWith(defaultBoardSize: value));
 

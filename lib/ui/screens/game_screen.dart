@@ -163,7 +163,6 @@ class _BoardArea extends ConsumerWidget {
             (state.phase == GamePhase.playing || scoring) && !view.isAiThinking,
         showCoordinates: settings.showCoordinates,
         tapMode: settings.tapMode,
-        magnifierSetting: settings.magnifier.name,
         lastMoveIndex: lastMoveIndex,
         nextToMove: state.toMove,
         deadStones: state.deadStones,

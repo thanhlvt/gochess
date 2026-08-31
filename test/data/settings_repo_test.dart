@@ -33,7 +33,6 @@ void main() {
       soundEnabled: false,
       hapticEnabled: false,
       tapMode: TapMode.drag,
-      magnifier: MagnifierSetting.off,
       defaultBoardSize: 19,
       defaultKomi: 0.5,
       scoringRule: ScoringRule.japanese,
@@ -50,7 +49,6 @@ void main() {
     expect(reloaded.soundEnabled, isFalse);
     expect(reloaded.hapticEnabled, isFalse);
     expect(reloaded.tapMode, TapMode.drag);
-    expect(reloaded.magnifier, MagnifierSetting.off);
     expect(reloaded.defaultBoardSize, 19);
     expect(reloaded.defaultKomi, 0.5);
     expect(reloaded.scoringRule, ScoringRule.japanese);
