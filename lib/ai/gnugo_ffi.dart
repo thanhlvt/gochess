@@ -24,16 +24,16 @@ AiPlayer createHardAi({required int boardSize, required double komi}) {
 }
 
 AiPlayer _hardFallback(double komi) => MctsAi(
-      komi: komi,
-      timeLimitOverride: (boardSize) {
-        final base = switch (boardSize) {
-          19 => const Duration(seconds: 4),
-          13 => const Duration(seconds: 3),
-          _ => const Duration(seconds: 2),
-        };
-        return base * 3;
-      },
-    );
+  komi: komi,
+  timeLimitOverride: (boardSize) {
+    final base = switch (boardSize) {
+      19 => const Duration(seconds: 4),
+      13 => const Duration(seconds: 3),
+      _ => const Duration(seconds: 2),
+    };
+    return base * 3;
+  },
+);
 
 /// GNU Go (GPL-licensed, see native/gnugo-3.8/COPYING) via dart:ffi.
 ///
@@ -119,8 +119,9 @@ class GnuGoAi extends AiPlayer {
 
   Future<GoMove> _genMoveViaGnuGo(GameState state) async {
     await _ensureStarted();
-    final myColor =
-        state.toMove == Stone.black ? GnuGoBindings.black : GnuGoBindings.white;
+    final myColor = state.toMove == Stone.black
+        ? GnuGoBindings.black
+        : GnuGoBindings.white;
 
     if (!_gameStarted) {
       _commandPort!.send(
@@ -130,7 +131,9 @@ class GnuGoAi extends AiPlayer {
         final s = state.board.stoneAtIndex(i);
         if (s == Stone.empty) continue;
         final p = state.board.pointOf(i);
-        final color = s == Stone.black ? GnuGoBindings.black : GnuGoBindings.white;
+        final color = s == Stone.black
+            ? GnuGoBindings.black
+            : GnuGoBindings.white;
         _commandPort!.send(_AddStoneCmd(color: color, x: p.col, y: p.row));
       }
       _gameStarted = true;
@@ -147,7 +150,9 @@ class GnuGoAi extends AiPlayer {
     }
 
     final replyPort = ReceivePort();
-    _commandPort!.send(_GenMoveCmd(color: myColor, replyPort: replyPort.sendPort));
+    _commandPort!.send(
+      _GenMoveCmd(color: myColor, replyPort: replyPort.sendPort),
+    );
     final result = await replyPort.first as _MoveResult;
     replyPort.close();
 
@@ -175,7 +180,11 @@ class _NewGameCmd {
   final int boardsize;
   final double komi;
   final int level;
-  const _NewGameCmd({required this.boardsize, required this.komi, required this.level});
+  const _NewGameCmd({
+    required this.boardsize,
+    required this.komi,
+    required this.level,
+  });
 }
 
 class _PlayMoveCmd {
@@ -227,10 +236,8 @@ void _gnuGoIsolateMain(SendPort mainSendPort) {
         final outX = calloc<Int32>();
         final outY = calloc<Int32>();
         try {
-          final resign =
-              bindings.generateMove(message.color, outX, outY) != 0;
-          message.replyPort
-              .send(_MoveResult(outX.value, outY.value, resign));
+          final resign = bindings.generateMove(message.color, outX, outY) != 0;
+          message.replyPort.send(_MoveResult(outX.value, outY.value, resign));
         } finally {
           calloc.free(outX);
           calloc.free(outY);

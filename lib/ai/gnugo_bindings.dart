@@ -12,11 +12,8 @@ import 'dart:io';
 typedef GnuGoInitNative = Void Function();
 typedef GnuGoInitDart = void Function();
 
-typedef GnuGoNewGameNative = Void Function(
-  Int32 boardsize,
-  Double komi,
-  Int32 level,
-);
+typedef GnuGoNewGameNative =
+    Void Function(Int32 boardsize, Double komi, Int32 level);
 typedef GnuGoNewGameDart = void Function(int boardsize, double komi, int level);
 
 typedef GnuGoPlayMoveNative = Void Function(Int32 color, Int32 x, Int32 y);
@@ -25,16 +22,10 @@ typedef GnuGoPlayMoveDart = void Function(int color, int x, int y);
 typedef GnuGoAddStoneNative = Void Function(Int32 color, Int32 x, Int32 y);
 typedef GnuGoAddStoneDart = void Function(int color, int x, int y);
 
-typedef GnuGoGenerateMoveNative = Int32 Function(
-  Int32 color,
-  Pointer<Int32> outX,
-  Pointer<Int32> outY,
-);
-typedef GnuGoGenerateMoveDart = int Function(
-  int color,
-  Pointer<Int32> outX,
-  Pointer<Int32> outY,
-);
+typedef GnuGoGenerateMoveNative =
+    Int32 Function(Int32 color, Pointer<Int32> outX, Pointer<Int32> outY);
+typedef GnuGoGenerateMoveDart =
+    int Function(int color, Pointer<Int32> outX, Pointer<Int32> outY);
 
 class GnuGoBindings {
   static const int black = 1;
@@ -57,16 +48,21 @@ class GnuGoBindings {
   factory GnuGoBindings(DynamicLibrary lib) {
     return GnuGoBindings._(
       init: lib.lookupFunction<GnuGoInitNative, GnuGoInitDart>(
-          'gnugo_api_init'),
+        'gnugo_api_init',
+      ),
       newGame: lib.lookupFunction<GnuGoNewGameNative, GnuGoNewGameDart>(
-          'gnugo_api_new_game'),
+        'gnugo_api_new_game',
+      ),
       playMove: lib.lookupFunction<GnuGoPlayMoveNative, GnuGoPlayMoveDart>(
-          'gnugo_api_play_move'),
+        'gnugo_api_play_move',
+      ),
       addStone: lib.lookupFunction<GnuGoAddStoneNative, GnuGoAddStoneDart>(
-          'gnugo_api_add_stone'),
+        'gnugo_api_add_stone',
+      ),
       generateMove: lib
           .lookupFunction<GnuGoGenerateMoveNative, GnuGoGenerateMoveDart>(
-              'gnugo_api_generate_move'),
+            'gnugo_api_generate_move',
+          ),
     );
   }
 

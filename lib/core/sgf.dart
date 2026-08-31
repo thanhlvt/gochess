@@ -32,7 +32,7 @@ String gameToSgf(Game game, {String? result}) {
     'RU[${game.scoringRule == ScoringRule.chinese ? 'Chinese' : 'Japanese'}]',
   );
 
-  final effectiveResult = result ?? _autoResult(game);
+  final effectiveResult = result ?? computeAutoResult(game);
   if (effectiveResult != null) buffer.write('RE[$effectiveResult]');
 
   if (game.handicapStones.isNotEmpty) {
@@ -56,7 +56,12 @@ String gameToSgf(Game game, {String? result}) {
   return buffer.toString();
 }
 
-String? _autoResult(Game game) {
+/// The SGF `RE` value implied by [game]'s current state: null if not yet
+/// finished, `"B+R"`/`"W+R"` for a resignation, else the computed score
+/// (e.g. `"B+3.5"`). Also used directly by callers that need a result
+/// string without round-tripping through SGF (e.g. to store in the games
+/// database alongside the SGF text).
+String? computeAutoResult(Game game) {
   final state = game.current;
   if (state.phase != GamePhase.finished) return null;
   if (state.resignedBy != null) {

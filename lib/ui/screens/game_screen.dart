@@ -6,6 +6,7 @@ import 'package:gochess/core/game.dart';
 import 'package:gochess/core/scoring.dart';
 import 'package:gochess/state/game_config.dart';
 import 'package:gochess/state/game_controller.dart';
+import 'package:gochess/state/settings_controller.dart';
 
 import '../board/go_board_widget.dart';
 
@@ -103,7 +104,7 @@ class GameScreen extends ConsumerWidget {
   }
 }
 
-class _BoardArea extends StatelessWidget {
+class _BoardArea extends ConsumerWidget {
   final GameConfig config;
   final GameViewState view;
   final GameController controller;
@@ -115,7 +116,8 @@ class _BoardArea extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(settingsControllerProvider);
     final state = view.state;
     final scoring = state.phase == GamePhase.scoring;
     TerritoryResult? territory;
@@ -123,7 +125,8 @@ class _BoardArea extends StatelessWidget {
       territory = Scoring.floodFillTerritory(state.board, state.deadStones);
     }
     final lastMove = state.lastMove;
-    final lastMoveIndex = (lastMove != null && lastMove.isPlay)
+    final lastMoveIndex =
+        (settings.showLastMove && lastMove != null && lastMove.isPlay)
         ? state.board.indexOf(lastMove.col!, lastMove.row!)
         : null;
 
@@ -133,6 +136,9 @@ class _BoardArea extends StatelessWidget {
         board: state.board,
         interactive:
             (state.phase == GamePhase.playing || scoring) && !view.isAiThinking,
+        showCoordinates: settings.showCoordinates,
+        tapMode: settings.tapMode,
+        magnifierSetting: settings.magnifier.name,
         lastMoveIndex: lastMoveIndex,
         nextToMove: state.toMove,
         deadStones: state.deadStones,
@@ -143,7 +149,7 @@ class _BoardArea extends StatelessWidget {
             : null,
         onConfirmMove: (col, row) {
           final legal = controller.playMove(col, row);
-          if (!legal) {
+          if (!legal && settings.hapticEnabled) {
             HapticFeedback.lightImpact();
           }
         },

@@ -83,10 +83,7 @@ void main() {
       // fix (seeding the ko point from `lastCaptured`, plus a legality
       // fallback) reliably holds rather than passing by luck once.
       for (var i = 0; i < 5; i++) {
-        final move = await ai.genMove(
-          game.current,
-          const Duration(seconds: 5),
-        );
+        final move = await ai.genMove(game.current, const Duration(seconds: 5));
         if (move.isPlay) {
           expect(
             move.col == 3 && move.row == 2,

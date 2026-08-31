@@ -8,11 +8,16 @@ import 'package:gochess/ui/screens/game_screen.dart';
 
 import 'package:gochess/main.dart';
 
+import 'test_helpers.dart';
+
 void main() {
   testWidgets('home screen shows board size options and a start button', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const ProviderScope(child: GoChessApp()));
+    final overrides = await testProviderOverrides();
+    await tester.pumpWidget(
+      ProviderScope(overrides: overrides, child: const GoChessApp()),
+    );
 
     expect(find.text('9x9'), findsOneWidget);
     expect(find.text('13x13'), findsOneWidget);
@@ -23,7 +28,10 @@ void main() {
   testWidgets('starting a game opens the board screen', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const ProviderScope(child: GoChessApp()));
+    final overrides = await testProviderOverrides();
+    await tester.pumpWidget(
+      ProviderScope(overrides: overrides, child: const GoChessApp()),
+    );
 
     await tester.ensureVisible(find.text('Bắt đầu ván mới'));
     await tester.tap(find.text('Bắt đầu ván mới'));
@@ -37,7 +45,10 @@ void main() {
     'tap-confirm: first tap shows a ghost (no move yet), second tap on '
     'the same point plays it',
     (WidgetTester tester) async {
-      await tester.pumpWidget(const ProviderScope(child: GoChessApp()));
+      final overrides = await testProviderOverrides();
+      await tester.pumpWidget(
+        ProviderScope(overrides: overrides, child: const GoChessApp()),
+      );
       await tester.ensureVisible(find.text('Bắt đầu ván mới'));
       await tester.tap(find.text('Bắt đầu ván mới'));
       await tester.pumpAndSettle();
@@ -61,14 +72,16 @@ void main() {
   testWidgets(
     'vs Easy AI: the AI replies automatically after the human moves',
     (WidgetTester tester) async {
+      final overrides = await testProviderOverrides();
       const config = GameConfig(
         boardSize: 9,
         mode: GameMode.aiEasy,
         humanColor: Stone.black,
       );
       await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(home: GameScreen(config: config)),
+        ProviderScope(
+          overrides: overrides,
+          child: const MaterialApp(home: GameScreen(config: config)),
         ),
       );
       await tester.pumpAndSettle();

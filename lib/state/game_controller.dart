@@ -7,7 +7,10 @@ import 'package:gochess/core/board.dart';
 import 'package:gochess/core/game.dart';
 import 'package:gochess/core/rules.dart';
 import 'package:gochess/core/scoring.dart';
+import 'package:gochess/core/sgf.dart';
+import 'package:gochess/data/game_repo.dart';
 
+import 'data_providers.dart';
 import 'game_config.dart';
 
 /// Immutable snapshot the UI rebuilds from. Wraps [Game]'s mutable pointer
@@ -49,19 +52,24 @@ Duration _aiTimeLimit(GameMode mode, int boardSize) {
 
 class GameController extends StateNotifier<GameViewState> {
   final Game _game;
+  final GameConfig _config;
+  final GameRepository _repo;
   final AiPlayer? _aiPlayer;
   final Stone? _aiColor;
   final GameMode _mode;
+  int? _gameId;
   bool _aiThinking = false;
   bool _disposed = false;
 
-  factory GameController(GameConfig config) {
-    final game = Game(
-      boardSize: config.boardSize,
-      handicap: config.handicap,
-      komi: config.komi,
-      scoringRule: config.scoringRule,
-    );
+  factory GameController(GameConfig config, GameRepository repo) {
+    final game = config.resumeSgf != null
+        ? gameFromSgf(config.resumeSgf!)
+        : Game(
+            boardSize: config.boardSize,
+            handicap: config.handicap,
+            komi: config.komi,
+            scoringRule: config.scoringRule,
+          );
 
     AiPlayer? ai;
     Stone? aiColor;
@@ -79,13 +87,27 @@ class GameController extends StateNotifier<GameViewState> {
         aiColor = config.humanColor.opponent;
     }
 
-    final controller = GameController._(game, ai, aiColor, config.mode);
+    final controller = GameController._(
+      game,
+      config,
+      repo,
+      ai,
+      aiColor,
+      config.mode,
+    );
+    controller._gameId = config.resumeGameId;
     controller._maybeTriggerAi();
     return controller;
   }
 
-  GameController._(this._game, this._aiPlayer, this._aiColor, this._mode)
-    : super(_snapshot(_game, false));
+  GameController._(
+    this._game,
+    this._config,
+    this._repo,
+    this._aiPlayer,
+    this._aiColor,
+    this._mode,
+  ) : super(_snapshot(_game, false));
 
   static GameViewState _snapshot(Game game, bool aiThinking) => GameViewState(
     state: game.current,
@@ -100,6 +122,43 @@ class GameController extends StateNotifier<GameViewState> {
 
   void _sync() {
     if (!_disposed) state = _snapshot(_game, _aiThinking);
+  }
+
+  /// Auto-save, per local-persistence skill: after every move/pass/resign,
+  /// and always awaited before letting the AI think so killing the app
+  /// mid-think can never lose the human's move.
+  Future<void> _persist() async {
+    final sgf = gameToSgf(_game);
+    final finished = _game.current.phase == GamePhase.finished;
+    final result = finished ? computeAutoResult(_game) : null;
+    final id = _gameId;
+    if (id == null) {
+      _gameId = await _repo.createGame(
+        config: _config,
+        komi: _game.komi,
+        sgf: sgf,
+      );
+      if (finished) {
+        await _repo.updateProgress(
+          id: _gameId!,
+          sgf: sgf,
+          finished: true,
+          result: result,
+        );
+      }
+    } else {
+      await _repo.updateProgress(
+        id: id,
+        sgf: sgf,
+        finished: finished,
+        result: result,
+      );
+    }
+  }
+
+  Future<void> _persistThenMaybeTriggerAi() async {
+    await _persist();
+    if (!_disposed) await _maybeTriggerAi();
   }
 
   Future<void> _maybeTriggerAi() async {
@@ -128,9 +187,11 @@ class GameController extends StateNotifier<GameViewState> {
           // Stale move for a position that changed underneath us; skip.
         }
       }
+      _sync();
+      await _persist();
+    } else {
+      _sync();
     }
-    _sync();
-    _maybeTriggerAi();
   }
 
   /// Returns true if the move was legal (and was played).
@@ -139,7 +200,7 @@ class GameController extends StateNotifier<GameViewState> {
     try {
       _game.playMove(col, row);
       _sync();
-      _maybeTriggerAi();
+      _persistThenMaybeTriggerAi();
       return true;
     } on IllegalMoveException {
       return false;
@@ -150,27 +211,28 @@ class GameController extends StateNotifier<GameViewState> {
     if (_aiThinking) return;
     _game.pass();
     _sync();
-    _maybeTriggerAi();
+    _persistThenMaybeTriggerAi();
   }
 
   void resign() {
     if (_aiThinking) return;
     _game.resign();
     _sync();
+    _persist();
   }
 
   void undo() {
     if (_aiThinking) return;
     _game.undo();
     _sync();
-    _maybeTriggerAi();
+    _persistThenMaybeTriggerAi();
   }
 
   void redo() {
     if (_aiThinking) return;
     _game.redo();
     _sync();
-    _maybeTriggerAi();
+    _persistThenMaybeTriggerAi();
   }
 
   void toggleDeadGroup(int col, int row) {
@@ -186,6 +248,7 @@ class GameController extends StateNotifier<GameViewState> {
   void finishScoring() {
     _game.finishScoring();
     _sync();
+    _persist();
   }
 
   ScoreResult computeScore() => _game.computeScore();
@@ -200,5 +263,6 @@ class GameController extends StateNotifier<GameViewState> {
 
 final gameControllerProvider = StateNotifierProvider.autoDispose
     .family<GameController, GameViewState, GameConfig>(
-      (ref, config) => GameController(config),
+      (ref, config) =>
+          GameController(config, ref.watch(gameRepositoryProvider)),
     );

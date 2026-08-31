@@ -19,6 +19,12 @@ class GameConfig {
   /// can sit across a table from each other.
   final bool tableMode;
 
+  /// Set together to resume a saved game: [resumeGameId] is the database
+  /// row to keep updating, [resumeSgf] is replayed through the rules
+  /// engine instead of starting a fresh board (see sgf.dart / GameRepository).
+  final int? resumeGameId;
+  final String? resumeSgf;
+
   const GameConfig({
     required this.boardSize,
     this.handicap = 0,
@@ -27,5 +33,7 @@ class GameConfig {
     this.mode = GameMode.pvp,
     this.humanColor = Stone.black,
     this.tableMode = false,
+    this.resumeGameId,
+    this.resumeSgf,
   });
 }
