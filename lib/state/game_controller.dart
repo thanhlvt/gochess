@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gochess/ai/ai_player.dart';
 import 'package:gochess/ai/easy_ai.dart';
+import 'package:gochess/ai/gnugo_ffi.dart';
 import 'package:gochess/ai/mcts_ai.dart';
 import 'package:gochess/core/board.dart';
 import 'package:gochess/core/game.dart';
@@ -40,8 +41,9 @@ Duration _aiTimeLimit(GameMode mode, int boardSize) {
     13 => const Duration(seconds: 3),
     _ => const Duration(seconds: 2),
   };
-  // Hard isn't implemented yet (Phase 4: GNU Go via FFI); fall back to a
-  // stronger-budget MCTS per the plan's documented fallback strategy.
+  // GnuGoAi (real Hard AI) ignores this and searches to its own level-based
+  // depth instead; this only matters for the MCTS fallback used when the
+  // native engine isn't available on the current platform.
   return mode == GameMode.aiHard ? base * 3 : base;
 }
 
@@ -70,8 +72,10 @@ class GameController extends StateNotifier<GameViewState> {
         ai = EasyAi();
         aiColor = config.humanColor.opponent;
       case GameMode.aiMedium:
-      case GameMode.aiHard:
         ai = MctsAi(komi: game.komi);
+        aiColor = config.humanColor.opponent;
+      case GameMode.aiHard:
+        ai = createHardAi(boardSize: game.boardSize, komi: game.komi);
         aiColor = config.humanColor.opponent;
     }
 

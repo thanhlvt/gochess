@@ -28,6 +28,21 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+
+        // GNU Go engine (Phase 4 "Hard" AI, dart:ffi) - see native/gnugo/.
+        externalNativeBuild {
+            cmake {
+                abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+            }
+        }
+    }
+
+    // Builds native/gnugo/CMakeLists.txt (libgnugo.so) as part of the normal
+    // Android build - no separate step needed for `flutter run`/`build apk`.
+    externalNativeBuild {
+        cmake {
+            path = file("../../native/gnugo/CMakeLists.txt")
+        }
     }
 
     buildTypes {

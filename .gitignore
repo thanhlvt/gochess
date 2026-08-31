@@ -12,11 +12,19 @@
 .swiftpm/
 migrate_working_dir/
 
+# Native build scratch directories (not the vendored source or the
+# checked-in generated pattern .c files - those are required to build).
+native/gnugo/build_host*/
+native/gnugo/build_android_*/
+native/gnugo-3.8/build_host*/
+
 # IntelliJ related
 *.iml
 *.ipr
 *.iws
 .idea/
+
+.vscode/
 
 # The .vscode folder contains launch configuration and tasks you configure in
 # VS Code which you may wish to be included in version control, so this line

@@ -58,6 +58,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       value: GameMode.aiMedium,
                       label: Text('vs Máy: Trung bình'),
                     ),
+                    ButtonSegment(
+                      value: GameMode.aiHard,
+                      label: Text('vs Máy: Khó'),
+                    ),
                   ],
                   selected: {_mode},
                   onSelectionChanged: (s) => setState(() => _mode = s.first),
