@@ -107,6 +107,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ),
                 const SizedBox(height: 8),
                 SegmentedButton<GameMode>(
+                  showSelectedIcon: false,
                   segments: const [
                     ButtonSegment(
                       value: GameMode.pvp,
@@ -136,6 +137,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                   const SizedBox(height: 8),
                   SegmentedButton<Stone>(
+                    showSelectedIcon: false,
                     segments: const [
                       ButtonSegment(
                         value: Stone.black,
@@ -152,6 +154,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 Text('Cỡ bàn', style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 8),
                 SegmentedButton<int>(
+                  showSelectedIcon: false,
                   segments: const [
                     ButtonSegment(value: 9, label: Text('9x9')),
                     ButtonSegment(value: 13, label: Text('13x13')),
@@ -168,6 +171,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ),
                 const SizedBox(height: 8),
                 SegmentedButton<ScoringRule>(
+                  showSelectedIcon: false,
                   segments: const [
                     ButtonSegment(
                       value: ScoringRule.chinese,
