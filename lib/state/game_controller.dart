@@ -26,6 +26,14 @@ class GameViewState {
   final bool canRedo;
   final bool isAiThinking;
 
+  /// True from the moment any action (move/pass/undo/redo/resign) is
+  /// initiated until its whole async chain (persist + possible AI reply)
+  /// has settled. Always true while [isAiThinking] is. The UI should gate
+  /// all controls on this - not on [isAiThinking] alone - so a second tap
+  /// can't slip in during the persist-before-AI-trigger window and start a
+  /// second, overlapping action (see [GameController]).
+  final bool isBusy;
+
   const GameViewState({
     required this.state,
     required this.boardSize,
@@ -35,6 +43,7 @@ class GameViewState {
     required this.canUndo,
     required this.canRedo,
     required this.isAiThinking,
+    required this.isBusy,
   });
 }
 
@@ -59,6 +68,7 @@ class GameController extends StateNotifier<GameViewState> {
   final GameMode _mode;
   int? _gameId;
   bool _aiThinking = false;
+  bool _busy = false;
   bool _disposed = false;
 
   factory GameController(GameConfig config, GameRepository repo) {
@@ -107,21 +117,23 @@ class GameController extends StateNotifier<GameViewState> {
     this._aiPlayer,
     this._aiColor,
     this._mode,
-  ) : super(_snapshot(_game, false));
+  ) : super(_snapshot(_game, false, false));
 
-  static GameViewState _snapshot(Game game, bool aiThinking) => GameViewState(
-    state: game.current,
-    boardSize: game.boardSize,
-    komi: game.komi,
-    handicap: game.handicap,
-    scoringRule: game.scoringRule,
-    canUndo: game.canUndo,
-    canRedo: game.canRedo,
-    isAiThinking: aiThinking,
-  );
+  static GameViewState _snapshot(Game game, bool aiThinking, bool busy) =>
+      GameViewState(
+        state: game.current,
+        boardSize: game.boardSize,
+        komi: game.komi,
+        handicap: game.handicap,
+        scoringRule: game.scoringRule,
+        canUndo: game.canUndo,
+        canRedo: game.canRedo,
+        isAiThinking: aiThinking,
+        isBusy: busy || aiThinking,
+      );
 
   void _sync() {
-    if (!_disposed) state = _snapshot(_game, _aiThinking);
+    if (!_disposed) state = _snapshot(_game, _aiThinking, _busy);
   }
 
   /// Auto-save, per local-persistence skill: after every move/pass/resign,
@@ -159,6 +171,8 @@ class GameController extends StateNotifier<GameViewState> {
   Future<void> _persistThenMaybeTriggerAi() async {
     await _persist();
     if (!_disposed) await _maybeTriggerAi();
+    _busy = false;
+    _sync();
   }
 
   Future<void> _maybeTriggerAi() async {
@@ -196,41 +210,46 @@ class GameController extends StateNotifier<GameViewState> {
 
   /// Returns true if the move was legal (and was played).
   bool playMove(int col, int row) {
-    if (_aiThinking) return false;
+    if (_busy) return false;
     try {
       _game.playMove(col, row);
-      _sync();
-      _persistThenMaybeTriggerAi();
-      return true;
     } on IllegalMoveException {
       return false;
     }
+    _busy = true;
+    _sync();
+    _persistThenMaybeTriggerAi();
+    return true;
   }
 
   void pass() {
-    if (_aiThinking) return;
+    if (_busy) return;
     _game.pass();
+    _busy = true;
     _sync();
     _persistThenMaybeTriggerAi();
   }
 
   void resign() {
-    if (_aiThinking) return;
+    if (_busy) return;
     _game.resign();
+    _busy = true;
     _sync();
-    _persist();
+    _persistThenMaybeTriggerAi();
   }
 
   void undo() {
-    if (_aiThinking) return;
+    if (_busy) return;
     _game.undo();
+    _busy = true;
     _sync();
     _persistThenMaybeTriggerAi();
   }
 
   void redo() {
-    if (_aiThinking) return;
+    if (_busy) return;
     _game.redo();
+    _busy = true;
     _sync();
     _persistThenMaybeTriggerAi();
   }

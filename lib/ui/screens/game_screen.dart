@@ -160,7 +160,7 @@ class _BoardArea extends ConsumerWidget {
       child: GoBoardWidget(
         board: state.board,
         interactive:
-            (state.phase == GamePhase.playing || scoring) && !view.isAiThinking,
+            (state.phase == GamePhase.playing || scoring) && !view.isBusy,
         showCoordinates: settings.showCoordinates,
         tapMode: settings.tapMode,
         lastMoveIndex: lastMoveIndex,
@@ -275,28 +275,28 @@ class _PlayingPanel extends StatelessWidget {
           alignment: WrapAlignment.center,
           children: [
             FilledButton.icon(
-              onPressed: state.phase == GamePhase.playing && !view.isAiThinking
+              onPressed: state.phase == GamePhase.playing && !view.isBusy
                   ? () => controller.pass()
                   : null,
               icon: const Icon(Icons.skip_next),
               label: const Text('Bỏ lượt'),
             ),
             OutlinedButton.icon(
-              onPressed: view.canUndo && !view.isAiThinking
+              onPressed: view.canUndo && !view.isBusy
                   ? () => controller.undo()
                   : null,
               icon: const Icon(Icons.undo),
               label: const Text('Undo'),
             ),
             OutlinedButton.icon(
-              onPressed: view.canRedo && !view.isAiThinking
+              onPressed: view.canRedo && !view.isBusy
                   ? () => controller.redo()
                   : null,
               icon: const Icon(Icons.redo),
               label: const Text('Redo'),
             ),
             OutlinedButton.icon(
-              onPressed: state.phase != GamePhase.finished && !view.isAiThinking
+              onPressed: state.phase != GamePhase.finished && !view.isBusy
                   ? () => _confirmResign(context, controller)
                   : null,
               icon: const Icon(Icons.flag),
