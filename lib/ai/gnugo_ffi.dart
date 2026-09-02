@@ -44,13 +44,20 @@ AiPlayer _hardFallback(double komi) => MctsAi(
 /// SendPort are always delivered and processed in order, the calls made
 /// here don't need their own separate queue.
 ///
-/// Because the native engine keeps its *own* board incrementally (unlike
-/// EasyAi/MctsAi, which recompute fresh from `GameState` every call), this
-/// must be a single long-lived instance for one game, exactly like
-/// GameController already does for every AiPlayer: on the first call it
-/// replays any pre-placed (handicap) stones, and on every later call it
-/// first tells the engine about the opponent's most recent move before
-/// asking it to generate its own.
+/// Because the native engine keeps its *own* board in process globals
+/// (unlike EasyAi/MctsAi, which recompute fresh from `GameState` every
+/// call) and exposes no "undo", it can't be fed just the latest move the
+/// way a stateless AI could: the Dart-side pointer can jump around
+/// non-sequentially (undo/redo, or a new branch played after an undo), and
+/// asking the engine to `play_move` a point it still (wrongly) believes is
+/// occupied from a rolled-back line corrupts its internal board and
+/// crashes the whole process. So every call instead fully resets the
+/// engine (`new_game`) and replays the *current* board from scratch via
+/// `add_stone` (which places a stone directly, without needing move
+/// order/turn alternation - the same call already used for handicap
+/// stones). This costs a handful of cheap native calls per AI turn,
+/// negligible next to genmove's own search time, and guarantees the
+/// engine's board always matches ours exactly.
 class GnuGoAi extends AiPlayer {
   final double komi;
   final int level;
@@ -58,7 +65,6 @@ class GnuGoAi extends AiPlayer {
 
   Isolate? _isolate;
   SendPort? _commandPort;
-  bool _gameStarted = false;
   AiPlayer? _fallback;
 
   GnuGoAi({
@@ -123,30 +129,17 @@ class GnuGoAi extends AiPlayer {
         ? GnuGoBindings.black
         : GnuGoBindings.white;
 
-    if (!_gameStarted) {
-      _commandPort!.send(
-        _NewGameCmd(boardsize: state.board.size, komi: komi, level: level),
-      );
-      for (var i = 0; i < state.board.pointCount; i++) {
-        final s = state.board.stoneAtIndex(i);
-        if (s == Stone.empty) continue;
-        final p = state.board.pointOf(i);
-        final color = s == Stone.black
-            ? GnuGoBindings.black
-            : GnuGoBindings.white;
-        _commandPort!.send(_AddStoneCmd(color: color, x: p.col, y: p.row));
-      }
-      _gameStarted = true;
-    } else {
-      final lastMove = state.lastMove;
-      if (lastMove != null && !lastMove.isResign) {
-        final oppColor = lastMove.color == Stone.black
-            ? GnuGoBindings.black
-            : GnuGoBindings.white;
-        final x = lastMove.isPass ? -1 : lastMove.col!;
-        final y = lastMove.isPass ? -1 : lastMove.row!;
-        _commandPort!.send(_PlayMoveCmd(color: oppColor, x: x, y: y));
-      }
+    _commandPort!.send(
+      _NewGameCmd(boardsize: state.board.size, komi: komi, level: level),
+    );
+    for (var i = 0; i < state.board.pointCount; i++) {
+      final s = state.board.stoneAtIndex(i);
+      if (s == Stone.empty) continue;
+      final p = state.board.pointOf(i);
+      final color = s == Stone.black
+          ? GnuGoBindings.black
+          : GnuGoBindings.white;
+      _commandPort!.send(_AddStoneCmd(color: color, x: p.col, y: p.row));
     }
 
     final replyPort = ReceivePort();
@@ -167,7 +160,6 @@ class GnuGoAi extends AiPlayer {
     _isolate?.kill(priority: Isolate.immediate);
     _isolate = null;
     _commandPort = null;
-    _gameStarted = false;
   }
 }
 
@@ -185,13 +177,6 @@ class _NewGameCmd {
     required this.komi,
     required this.level,
   });
-}
-
-class _PlayMoveCmd {
-  final int color;
-  final int x;
-  final int y;
-  const _PlayMoveCmd({required this.color, required this.x, required this.y});
 }
 
 class _AddStoneCmd {
@@ -230,8 +215,6 @@ void _gnuGoIsolateMain(SendPort mainSendPort) {
         bindings.newGame(message.boardsize, message.komi, message.level);
       case _AddStoneCmd():
         bindings.addStone(message.color, message.x, message.y);
-      case _PlayMoveCmd():
-        bindings.playMove(message.color, message.x, message.y);
       case _GenMoveCmd():
         final outX = calloc<Int32>();
         final outY = calloc<Int32>();

@@ -238,17 +238,31 @@ class GameController extends StateNotifier<GameViewState> {
     _persistThenMaybeTriggerAi();
   }
 
+  /// In an AI mode, undoing lands one ply back on the AI's own turn -
+  /// which would just make it move again right away, so the human's move
+  /// never actually goes away. Step back a second ply in that case so
+  /// undo always returns control to the human with their move undone.
   void undo() {
     if (_busy) return;
     _game.undo();
+    if (_aiPlayer != null && _game.current.toMove == _aiColor && _game.canUndo) {
+      _game.undo();
+    }
     _busy = true;
     _sync();
     _persistThenMaybeTriggerAi();
   }
 
+  /// Mirrors [undo]: redoing one ply in an AI mode would land on the AI's
+  /// turn and trigger a freshly-generated (possibly different) reply
+  /// instead of restoring the original one from history, so step forward a
+  /// second ply to replay the whole round at once.
   void redo() {
     if (_busy) return;
     _game.redo();
+    if (_aiPlayer != null && _game.current.toMove == _aiColor && _game.canRedo) {
+      _game.redo();
+    }
     _busy = true;
     _sync();
     _persistThenMaybeTriggerAi();
